@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Market Analyser — NSE Top Gainers &amp; Losers</title>
+<meta name="description" content="Quick NSE stock market analyser: top gainers, top losers, market breadth, sparklines. No sign-up, no API key.">
+<style>
+:root{
+  --bg:#0b0f1a; --bg2:#111827; --card:#151d2e; --card2:#1a2438;
+  --border:#24304a; --text:#e8edf7; --muted:#8b98b4; --muted2:#5d6b88;
+  --green:#22c55e; --green-bg:rgba(34,197,94,.12);
+  --red:#ef4444; --red-bg:rgba(239,68,68,.12);
+  --accent:#38bdf8; --accent2:#818cf8; --gold:#fbbf24;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:
+    radial-gradient(900px 500px at 15% -10%,rgba(56,189,248,.14),transparent 60%),
+    radial-gradient(900px 500px at 90% -10%,rgba(129,140,248,.14),transparent 60%),
+    var(--bg);
+  color:var(--text);min-height:100vh;padding:22px 16px 48px;
+}
+.wrap{max-width:1180px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-icon{
+  width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:26px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  box-shadow:0 8px 24px rgba(56,189,248,.35);
+}
+h1{font-size:26px;letter-spacing:.2px}
+h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.indices{display:flex;gap:10px}
+.index-chip{
+  background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:8px 14px;min-width:138px;
+}
+.index-chip .name{font-size:11px;letter-spacing:1.2px;color:var(--muted);font-weight:700}
+.index-chip .val{font-size:18px;font-weight:800;margin-top:1px}
+.index-chip .chg{font-size:12px;font-weight:700}
+button.refresh{
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;border:0;
+  font-weight:800;font-size:14px;padding:12px 20px;border-radius:12px;cursor:pointer;
+  box-shadow:0 8px 20px rgba(56,189,248,.30);transition:transform .15s,opacity .15s;
+}
+button.refresh:hover{transform:translateY(-1px)}
+button.refresh:disabled{opacity:.55;cursor:wait;transform:none}
+.statusbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;font-size:13px;color:var(--muted)}
+.badge{padding:4px 11px;border-radius:999px;font-weight:800;font-size:11px;letter-spacing:.8px}
+.badge.live{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.4)}
+.badge.demo{background:rgba(251,191,36,.12);color:var(--gold);border:1px solid rgba(251,191,36,.45)}
+.badge.loading{background:rgba(56,189,248,.12);color:var(--accent);border:1px solid rgba(56,189,248,.4)}
+.controls{
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:18px;
+}
+.search{flex:1 1 220px;position:relative}
+.search input{
+  width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);
+  border-radius:11px;padding:11px 14px 11px 38px;font-size:14px;outline:none;
+}
+.search input:focus{border-color:var(--accent)}
+.search span{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted2)}
+select{
+  background:var(--bg2);border:1px solid var(--border);color:var(--text);
+  border-radius:11px;padding:11px 12px;font-size:14px;outline:none;cursor:pointer;
+}
+.tabs{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:11px;padding:3px}
+.tabs button{
+  background:transparent;border:0;color:var(--muted);font-weight:700;font-size:13px;
+  padding:8px 16px;border-radius:8px;cursor:pointer;
+}
+.tabs button.active{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
+.tabs button.active.g{color:var(--green)} .tabs button.active.l{color:var(--red)}
+.breadth{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;margin-bottom:18px;
+}
+.breadth-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:10px}
+.breadth h2{font-size:15px}
+.breadth .nums{font-size:13px;color:var(--muted)}
+.breadth .nums b.up{color:var(--green)} .breadth .nums b.down{color:var(--red)}
+.breadth-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--bg2)}
+.breadth-bar .adv{background:linear-gradient(90deg,#16a34a,var(--green));transition:width .6s}
+.breadth-bar .dec{background:linear-gradient(90deg,var(--red),#b91c1c);transition:width .6s}
+.breadth-bar .flat{background:#475569;transition:width .6s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.panel h2{font-size:17px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.panel h2 .dot{width:10px;height:10px;border-radius:50%}
+.dot.g{background:var(--green);box-shadow:0 0 10px var(--green)}
+.dot.l{background:var(--red);box-shadow:0 0 10px var(--red)}
+.mover{
+  display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;
+  padding:11px 10px;border-radius:12px;background:var(--bg2);
+  border:1px solid transparent;margin-bottom:9px;
+}
+.mover:hover{border-color:var(--border)}
+.rank{
+  width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  font-weight:800;font-size:13px;background:var(--card2);color:var(--muted);
+}
+.mover .sym{font-weight:800;font-size:15px}
+.mover .nm{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.mover .right{text-align:right}
+.mover .price{font-weight:800;font-size:15px}
+.pct{font-weight:800;font-size:13px;padding:2px 8px;border-radius:999px;display:inline-block;margin-top:2px}
+.pct.up{color:var(--green);background:var(--green-bg)}
+.pct.down{color:var(--red);background:var(--red-bg)}
+.pct.flat{color:var(--muted);background:rgba(139,152,180,.12)}
+.bar-row{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.bar-track{flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;transition:width .6s}
+.bar-fill.up{background:linear-gradient(90deg,#16a34a,var(--green))}
+.bar-fill.down{background:linear-gradient(90deg,#b91c1c,var(--red))}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{
+  text-align:left;color:var(--muted);font-size:11px;letter-spacing:1px;text-transform:uppercase;
+  padding:10px 10px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;
+}
+th:hover{color:var(--text)}
+th.num,td.num{text-align:right}
+td{padding:11px 10px;border-bottom:1px solid rgba(36,48,74,.55);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:rgba(56,189,248,.04)}
+td .sym{font-weight:800}
+td .nm{color:var(--muted);font-size:12px}
+.sector-chip{
+  font-size:11px;font-weight:700;color:var(--accent);background:rgba(56,189,248,.10);
+  border:1px solid rgba(56,189,248,.25);padding:3px 9px;border-radius:999px;white-space:nowrap;
+}
+td canvas{display:block;margin-left:auto}
+.table-scroll{overflow-x:auto}
+.empty{color:var(--muted);text-align:center;padding:28px 10px;font-size:14px}
+footer{color:var(--muted2);font-size:12px;text-align:center;margin-top:22px;line-height:1.7}
+footer a{color:var(--accent);text-decoration:none}
+.spin{display:inline-block;animation:sp 1s linear infinite}
+.markets{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:16px}
+.markets button{background:var(--card);border:1px solid var(--border);color:var(--muted);font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:999px;cursor:pointer;transition:all .15s}
+.markets button:hover{color:var(--text);border-color:var(--accent)}
+.markets button.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;border-color:transparent;box-shadow:0 6px 18px rgba(56,189,248,.35)}
+.pulse-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:7px;animation:pulse 1.2s ease-in-out infinite;vertical-align:1px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.55);opacity:1}50%{box-shadow:0 0 0 7px rgba(34,197,94,0);opacity:.65}}
+.badge.open{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,.4)}
+.badge.closed{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,.4)}
+.badge.stale{background:rgba(251,191,36,.12);color:var(--gold);border:1px solid rgba(251,191,36,.45)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.advisor{margin-bottom:18px;border-color:rgba(251,191,36,.35)}
+.advisor h2 .dot{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.advisor .disc{background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.4);color:#fde68a;border-radius:11px;padding:10px 13px;font-size:12.5px;line-height:1.55;margin-bottom:14px}
+.adv-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.adv-cols{grid-template-columns:1fr}}
+.adv-cols h3{font-size:13px;letter-spacing:.6px;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+.adv-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px 13px;margin-bottom:9px}
+.adv-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.adv-head .sym{font-weight:800}
+.sig{font-size:11px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.sig.buy{color:var(--green);background:var(--green-bg);border:1px solid rgba(34,197,94,.45)}
+.sig.watch{color:var(--gold);background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45)}
+.sig.avoid{color:var(--red);background:var(--red-bg);border:1px solid rgba(239,68,68,.45)}
+.adv-metrics{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px}
+.adv-metrics span{font-size:11px;font-weight:700;color:var(--muted);background:var(--card2);border:1px solid var(--border);padding:3px 8px;border-radius:999px}
+.adv-why{font-size:12.5px;color:var(--text);line-height:1.55}
+.adv-risk{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📈</div>
+      <div>
+        <h1>Stock Market <span class="grad">Analyser</span></h1>
+        <div class="sub">NSE · BSE · Forex · US · Crypto · Commodities — top gainers &amp; losers, live</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="indices">
+        <div class="index-chip"><div class="name">NIFTY 50</div><div class="val" id="niftyVal">—</div><div class="chg" id="niftyChg">—</div></div>
+        <div class="index-chip"><div class="name">SENSEX</div><div class="val" id="sensexVal">—</div><div class="chg" id="sensexChg">—</div></div>
+      </div>
+      <button class="refresh" id="refreshBtn">↻ Refresh</button>
+    </div>
+  </header>
+
+  <nav class="markets" id="markets"></nav>
+
+  <div class="statusbar">
+    <span class="badge loading" id="modeBadge">LOADING…</span>
+    <span id="updatedAt">Fetching latest prices…</span>
+    <span class="badge closed" id="openBadge">—</span>
+    <span id="countInfo"></span>
+    <span id="countdown"></span>
+  </div>
+
+  <div class="controls">
+    <div class="search"><span>🔍</span><input id="search" type="text" placeholder="Search symbol or company… (e.g. RELIANCE, Tata)"></div>
+    <select id="sector"><option value="">All sectors</option></select>
+    <div class="tabs" id="tabs">
+      <button data-tab="all" class="active">All</button>
+      <button data-tab="gainers" class="g">▲ Gainers</button>
+      <button data-tab="losers" class="l">▼ Losers</button>
+    </div>
+  </div>
+
+  <section class="breadth">
+    <div class="breadth-top">
+      <h2>Market Breadth</h2>
+      <div class="nums" id="breadthNums">—</div>
+    </div>
+    <div class="breadth-bar"><div class="adv" id="advBar" style="width:0%"></div><div class="flat" id="flatBar" style="width:0%"></div><div class="dec" id="decBar" style="width:0%"></div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel"><h2><span class="dot g"></span>Top Gainers</h2><div id="gainersList"></div></section>
+    <section class="panel"><h2><span class="dot l"></span>Top Losers</h2><div id="losersList"></div></section>
+  </div>
+
+  <section class="panel advisor">
+    <h2><span class="dot"></span>🧭 Trade Advisor <span style="color:var(--muted);font-size:13px;font-weight:600">— educational signals for top gainers &amp; losers</span></h2>
+    <div class="disc">⚠️ <b>Educational only — NOT financial advice.</b> Signals are simple technical readings (trend vs VWAP, RSI, momentum, volume) from possibly delayed free data. They can be wrong. Never trade only on this panel — do your own research, use a stop-loss, and risk only money you can afford to lose.</div>
+    <div class="adv-cols">
+      <div><h3>▲ Top Gainers — signals</h3><div id="advGainers"></div></div>
+      <div><h3>▼ Top Losers — signals</h3><div id="advLosers"></div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>All Stocks <span style="color:var(--muted);font-size:13px;font-weight:600" id="tableCount"></span></h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th data-sort="symbol">Stock</th>
+          <th data-sort="sector">Group</th>
+          <th data-sort="price" class="num">Price</th>
+          <th data-sort="change" class="num">Change</th>
+          <th data-sort="pct" class="num">% Change ↕</th>
+          <th data-sort="volume" class="num">Volume</th>
+          <th class="num">Intraday</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="emptyMsg" style="display:none">No stocks match your search / filter.</div>
+    </div>
+  </section>
+
+  <footer>
+    Live data: Yahoo Finance chart API, auto-refresh every 5 seconds · <b>Free NSE/BSE data may be delayed ~15 minutes</b> · Forex/Crypto near real-time · If live fetch is blocked, clearly-labelled demo data is shown.<br>
+    For information only — <b>not investment advice</b>. &nbsp;·&nbsp; <a href="https://github.com/CodyGuyIND" target="_blank" rel="noopener">Support / Donate via GitHub Sponsors ❤️</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ================= Markets & symbol lists ================= */
+/* entry: [display, name, group, yahooTicker] */
+const INDIA = [
+  ["RELIANCE","Reliance Industries","Energy"],["TCS","Tata Consultancy Services","IT"],
+  ["HDFCBANK","HDFC Bank","Banking"],["ICICIBANK","ICICI Bank","Banking"],
+  ["INFY","Infosys","IT"],["SBIN","State Bank of India","Banking"],
+  ["BHARTIARTL","Bharti Airtel","Telecom"],["ITC","ITC","FMCG"],
+  ["LT","Larsen & Toubro","Infrastructure"],["KOTAKBANK","Kotak Mahindra Bank","Banking"],
+  ["HINDUNILVR","Hindustan Unilever","FMCG"],["AXISBANK","Axis Bank","Banking"],
+  ["BAJFINANCE","Bajaj Finance","Finance"],["MARUTI","Maruti Suzuki","Auto"],
+  ["SUNPHARMA","Sun Pharmaceutical","Pharma"],["TITAN","Titan Company","Consumer"],
+  ["ONGC","Oil & Natural Gas Corp","Energy"],["NTPC","NTPC","Power"],
+  ["POWERGRID","Power Grid Corp","Power"],["ULTRACEMCO","UltraTech Cement","Cement"],
+  ["WIPRO","Wipro","IT"],["HCLTECH","HCL Technologies","IT"],
+  ["TECHM","Tech Mahindra","IT"],["ADANIENT","Adani Enterprises","Conglomerate"],
+  ["ADANIPORTS","Adani Ports & SEZ","Infrastructure"],["COALINDIA","Coal India","Mining"],
+  ["TATASTEEL","Tata Steel","Metals"],["JSWSTEEL","JSW Steel","Metals"],
+  ["HINDALCO","Hindalco Industries","Metals"],["TMPV","Tata Motors Passenger Vehicles","Auto"],
+  ["M&M","Mahindra & Mahindra","Auto"],["BAJAJ-AUTO","Bajaj Auto","Auto"],
+  ["EICHERMOT","Eicher Motors","Auto"],["HEROMOTOCO","Hero MotoCorp","Auto"],
+  ["ASIANPAINT","Asian Paints","Consumer"],["NESTLEIND","Nestlé India","FMCG"],
+  ["DRREDDY","Dr Reddy's Laboratories","Pharma"],["CIPLA","Cipla","Pharma"],
+  ["APOLLOHOSP","Apollo Hospitals","Healthcare"],["INDUSINDBK","IndusInd Bank","Banking"]
+];
+const india = (suffix,list)=> (list||INDIA).map(([s,n,g])=>[s,n,g,s+suffix]);
+
+/* open/close: [hour,min] in market timezone, Mon–Fri unless alwaysOpen */
+const MARKETS = {
+  nse:{label:"🇮🇳 NSE", title:"NSE (India)", cur:"₹", dec:2, tz:"Asia/Kolkata",
+       open:[9,15], close:[15,30], symbols:india(".NS")},
+  bse:{label:"🇮🇳 BSE", title:"BSE (India)", cur:"₹", dec:2, tz:"Asia/Kolkata",
+       open:[9,15], close:[15,30], symbols:india(".BO")},
+  nifty:{label:"📊 NIFTY", title:"NIFTY Indices", cur:"", dec:2, tz:"Asia/Kolkata",
+       open:[9,15], close:[15,30], symbols:[
+        ["NIFTY 50","NIFTY 50 Index","Broad","^NSEI"],
+        ["NIFTY BANK","NIFTY Bank Index","Banking","^NSEBANK"],
+        ["NIFTY IT","NIFTY IT Index","IT","^CNXIT"],
+        ["NIFTY AUTO","NIFTY Auto Index","Auto","^CNXAUTO"],
+        ["NIFTY PHARMA","NIFTY Pharma Index","Pharma","^CNXPHARMA"],
+        ["NIFTY FMCG","NIFTY FMCG Index","FMCG","^CNXFMCG"],
+        ["NIFTY METAL","NIFTY Metal Index","Metals","^CNXMETAL"],
+        ["NIFTY ENERGY","NIFTY Energy Index","Energy","^CNXENERGY"],
+        ["NIFTY REALTY","NIFTY Realty Index","Realty","^CNXREALTY"],
+        ["NIFTY PSU BANK","NIFTY PSU Bank Index","Banking","^CNXPSUBANK"],
+        ["NIFTY MIDCAP","NIFTY Midcap 50 Index","Broad","^NSEMDCP50"],
+        ["INDIA VIX","India Volatility Index","Volatility","^INDIAVIX"]]},
+  sensex:{label:"📊 SENSEX", title:"SENSEX Constituents (BSE)", cur:"₹", dec:2,
+       tz:"Asia/Kolkata", open:[9,15], close:[15,30],
+       symbols:india(".BO", INDIA.slice(0,20))},
+  forex:{label:"💱 Forex", title:"Forex", cur:"", dec:4, tz:"America/New_York",
+       open:[0,0], close:[23,59], symbols:[
+        ["USD/INR","US Dollar / Indian Rupee","INR Pairs","USDINR=X"],
+        ["EUR/INR","Euro / Indian Rupee","INR Pairs","EURINR=X"],
+        ["GBP/INR","British Pound / Indian Rupee","INR Pairs","GBPINR=X"],
+        ["JPY/INR","Japanese Yen / Indian Rupee","INR Pairs","JPYINR=X"],
+        ["EUR/USD","Euro / US Dollar","Majors","EURUSD=X"],
+        ["GBP/USD","British Pound / US Dollar","Majors","GBPUSD=X"],
+        ["USD/JPY","US Dollar / Japanese Yen","Majors","USDJPY=X"],
+        ["AUD/USD","Australian Dollar / US Dollar","Majors","AUDUSD=X"],
+        ["USD/CAD","US Dollar / Canadian Dollar","Majors","USDCAD=X"],
+        ["USD/CHF","US Dollar / Swiss Franc","Majors","USDCHF=X"],
+        ["NZD/USD","New Zealand Dollar / US Dollar","Majors","NZDUSD=X"],
+        ["USD/CNY","US Dollar / Chinese Yuan","Majors","USDCNY=X"]]},
+  us:{label:"🇺🇸 US Stocks", title:"US Stocks", cur:"$", dec:2, tz:"America/New_York",
+       open:[9,30], close:[16,0], symbols:[
+        ["AAPL","Apple","Tech"],["MSFT","Microsoft","Tech"],["NVDA","NVIDIA","Tech"],
+        ["AMZN","Amazon","Consumer"],["GOOGL","Alphabet (Google)","Tech"],
+        ["META","Meta Platforms","Tech"],["TSLA","Tesla","Auto"],["NFLX","Netflix","Media"],
+        ["AMD","AMD","Tech"],["INTC","Intel","Tech"],["CRM","Salesforce","Tech"],
+        ["ORCL","Oracle","Tech"],["ADBE","Adobe","Tech"],["PYPL","PayPal","Finance"],
+        ["JPM","JPMorgan Chase","Banking"],["V","Visa","Finance"],["WMT","Walmart","Consumer"],
+        ["DIS","Walt Disney","Media"],["NKE","Nike","Consumer"],["XOM","Exxon Mobil","Energy"]
+       ].map(([s,n,g])=>[s,n,g,s])},
+  crypto:{label:"₿ Crypto", title:"Crypto", cur:"$", dec:2, tz:"UTC",
+       alwaysOpen:true, symbols:[
+        ["BTC","Bitcoin","Major","BTC-USD"],["ETH","Ethereum","Major","ETH-USD"],
+        ["SOL","Solana","Layer 1","SOL-USD"],["XRP","XRP","Payments","XRP-USD"],
+        ["DOGE","Dogecoin","Meme","DOGE-USD"],["ADA","Cardano","Layer 1","ADA-USD"],
+        ["BNB","BNB","Exchange","BNB-USD"],["LTC","Litecoin","Payments","LTC-USD"],
+        ["LINK","Chainlink","Oracle","LINK-USD"],["AVAX","Avalanche","Layer 1","AVAX-USD"],
+        ["DOT","Polkadot","Layer 1","DOT-USD"],["NEAR","NEAR Protocol","Layer 1","NEAR-USD"]]},
+  commodities:{label:"🛢️ Commodities", title:"Commodities", cur:"$", dec:2,
+       tz:"America/New_York", open:[0,0], close:[23,59], symbols:[
+        ["GOLD","Gold Futures","Metals","GC=F"],["SILVER","Silver Futures","Metals","SI=F"],
+        ["COPPER","Copper Futures","Metals","HG=F"],["PLATINUM","Platinum Futures","Metals","PL=F"],
+        ["CRUDE OIL","WTI Crude Oil Futures","Energy","CL=F"],
+        ["BRENT","Brent Crude Futures","Energy","BZ=F"],
+        ["NAT GAS","Natural Gas Futures","Energy","NG=F"],
+        ["CORN","Corn Futures","Agri","ZC=F"],["WHEAT","Wheat Futures","Agri","ZW=F"],
+        ["SOYBEAN","Soybean Futures","Agri","ZS=F"],["COFFEE","Coffee Futures","Agri","KC=F"],
+        ["COCOA","Cocoa Futures","Agri","CC=F"]]}
+};
+const INDICES = [["^NSEI","nifty"],["^BSESN","sensex"]];
+const REFRESH_SEC = 5;
+
+/* ================= Demo fallback ================= */
+function seededRand(seed){let s=seed;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};}
+function hashCode(str){let h=0;for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))|0;return Math.abs(h);}
+function demoData(marketKey){
+  const daySeed=Math.floor(Date.now()/86400000);
+  return MARKETS[marketKey].symbols.map(([symbol,name,sector],i)=>{
+    const rnd=seededRand(daySeed*97+i*131+hashCode(marketKey)%997);
+    const base=50+(hashCode(symbol)%5000);
+    const pct=rnd()*8-4, price=base*(1+pct/100);
+    const spark=[],volumes=[];let p=base;
+    for(let k=0;k<40;k++){p+=(price-p)*0.08*(0.5+rnd())+(rnd()-0.5)*base*0.004;
+      spark.push(p);volumes.push(Math.floor(rnd()*300000+20000)*(k>36?1+rnd()*2:1));}
+    spark.push(price);volumes.push(Math.floor(rnd()*600000+50000));
+    return {symbol,name,sector,price,prev:base,change:price-base,pct,
+            volume:volumes.reduce((a,b)=>a+b,0),spark,volumes,demo:true};
+  });
+}
+const DEMO_INDICES={nifty:{price:24315.6,pct:0.42},sensex:{price:79842.1,pct:0.38}};
+
+/* ================= Live fetch (Yahoo, no key) ================= */
+async function fetchChart(yahooSymbol){
+  const url="https://query1.finance.yahoo.com/v8/finance/chart/"+
+    encodeURIComponent(yahooSymbol)+"?range=1d&interval=5m";
+  const res=await fetch(url);
+  if(!res.ok) throw new Error("HTTP "+res.status);
+  const json=await res.json();
+  const r=json&&json.chart&&json.chart.result&&json.chart.result[0];
+  if(!r||!r.meta) throw new Error("bad payload");
+  const q=((r.indicators||{}).quote||[{}])[0];
+  const rawC=q.close||[], rawV=q.volume||[], spark=[], volumes=[];
+  rawC.forEach((v,i)=>{if(typeof v==="number"){spark.push(v);
+    volumes.push(typeof rawV[i]==="number"?rawV[i]:0);}});
+  const price=r.meta.regularMarketPrice;
+  const prev=r.meta.chartPreviousClose||r.meta.previousClose||
+             (spark.length>1?spark[spark.length-2]:price);
+  return {price,prev,pct:prev?(price-prev)/prev*100:0,change:price-prev,
+          volume:r.meta.regularMarketVolume||0,
+          spark:spark.length?spark:[prev,price],volumes};
+}
+/* fetch selected market only, in small staggered batches to avoid rate limits */
+async function fetchLive(marketKey){
+  const symbols=MARKETS[marketKey].symbols, out=[];
+  const BATCH=8;
+  for(let i=0;i<symbols.length;i+=BATCH){
+    const chunk=symbols.slice(i,i+BATCH);
+    const settled=await Promise.allSettled(chunk.map(async([symbol,name,sector,ticker])=>{
+      const d=await fetchChart(ticker);
+      return {symbol,name,sector,...d,demo:false};
+    }));
+    settled.forEach(s=>{if(s.status==="fulfilled")out.push(s.value);});
+    if(i+BATCH<symbols.length) await new Promise(r=>setTimeout(r,80));
+  }
+  if(out.length<symbols.length*0.5) throw new Error("too few live quotes ("+out.length+")");
+  let indices=null;
+  try{
+    const [n,s]=await Promise.all(INDICES.map(([sym])=>fetchChart(sym)));
+    indices={nifty:{price:n.price,pct:n.pct},sensex:{price:s.price,pct:s.pct}};
+  }catch(e){/* optional */}
+  return {rows:out,indices};
+}
+
+/* ================= Market open/closed ================= */
+function marketStatus(marketKey){
+  const m=MARKETS[marketKey];
+  if(m.alwaysOpen) return {open:true,text:"● OPEN 24×7"};
+  const parts=new Intl.DateTimeFormat("en-US",{timeZone:m.tz,weekday:"short",
+    hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());
+  const get=t=>parts.find(p=>p.type===t).value;
+  const day=get("weekday"), mins=(+get("hour")%24)*60+(+get("minute"));
+  const weekday=["Mon","Tue","Wed","Thu","Fri"].includes(day);
+  const open=weekday&&mins>=m.open[0]*60+m.open[1]&&mins<m.close[0]*60+m.close[1];
+  const hhmm=a=>String(a[0]).padStart(2,"0")+":"+String(a[1]).padStart(2,"0");
+  return {open,text:(open?"● MARKET OPEN":"○ MARKET CLOSED")+
+          " · "+hhmm(m.open)+"–"+hhmm(m.close)+" "+m.tz.split("/").pop().replace("_"," ")};
+}
+
+/* ================= State + rendering ================= */
+let marketKey="nse", rows=[], mode="loading", tab="all",
+    sortKey="pct", sortDir=-1, fetching=false, countdown=REFRESH_SEC,
+    lastUpdated=null;
+const cache={};   // marketKey -> {rows, indices, mode, at}
+const $=id=>document.getElementById(id);
+const M=()=>MARKETS[marketKey];
+const fmt=(n,d)=>n==null||isNaN(n)?"—":
+  n.toLocaleString("en-IN",{minimumFractionDigits:d??M().dec,maximumFractionDigits:d??M().dec});
+const fmtPrice=n=>M().cur+fmt(n);
+const fmtVol=v=>!v?"—":v>=1e7?(v/1e7).toFixed(2)+" Cr":
+  v>=1e5?(v/1e5).toFixed(2)+" L":Math.round(v).toLocaleString("en-IN");
+const cls=p=>p>0.005?"up":p<-0.005?"down":"flat";
+const arrow=p=>p>0.005?"▲":p<-0.005?"▼":"■";
+const pctTxt=p=>arrow(p)+" "+(p>0?"+":"")+p.toFixed(2)+"%";
+
+function filtered(){
+  const q=$("search").value.trim().toLowerCase(), sec=$("sector").value;
+  let out=rows.filter(r=>(!sec||r.sector===sec)&&
+    (!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q)));
+  if(tab==="gainers")out=out.filter(r=>r.pct>0);
+  if(tab==="losers")out=out.filter(r=>r.pct<0);
+  out.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
+    return (typeof x==="string"?x.localeCompare(y):x-y)*sortDir;});
+  return out;
+}
+function drawSpark(canvas,data,up){
+  const dpr=window.devicePixelRatio||1,W=110,H=34;
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+"px";canvas.style.height=H+"px";
+  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);
+  if(!data||data.length<2)return;
+  const min=Math.min(...data),max=Math.max(...data),span=(max-min)||1;
+  const px=i=>3+i*(W-6)/(data.length-1), py=v=>H-4-(v-min)/span*(H-8);
+  const color=up?"#22c55e":"#ef4444";
+  ctx.beginPath();
+  data.forEach((v,i)=>i?ctx.lineTo(px(i),py(v)):ctx.moveTo(px(i),py(v)));
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineJoin="round";ctx.stroke();
+  ctx.lineTo(px(data.length-1),H);ctx.lineTo(px(0),H);ctx.closePath();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,up?"rgba(34,197,94,.30)":"rgba(239,68,68,.30)");
+  g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.arc(px(data.length-1),py(data[data.length-1]),3,0,Math.PI*2);
+  ctx.fillStyle=color;ctx.fill();
+}
+function moverHTML(r,i,maxAbs){
+  const w=maxAbs?Math.max(4,Math.abs(r.pct)/maxAbs*100):4;
+  return `<div class="mover"><div class="rank">${i+1}</div>
+    <div><div class="sym">${r.symbol}</div><div class="nm">${r.name}</div></div>
+    <div class="right"><div class="price">${fmtPrice(r.price)}</div>
+    <span class="pct ${cls(r.pct)}">${pctTxt(r.pct)}</span></div>
+    <div class="bar-row"><div class="bar-track">
+    <div class="bar-fill ${cls(r.pct)==="down"?"down":"up"}" style="width:${w}%"></div>
+    </div></div></div>`;
+}
+
+/* ================= Trade Advisor (educational signals) ================= */
+function rsiApprox(closes,period=14){
+  if(!closes||closes.length<3)return null;
+  const diffs=[];for(let i=1;i<closes.length;i++)diffs.push(closes[i]-closes[i-1]);
+  const use=diffs.slice(-period);
+  let gain=0,loss=0;
+  use.forEach(d=>{if(d>0)gain+=d;else loss-=d;});
+  gain/=use.length;loss/=use.length;
+  if(loss===0)return gain===0?50:100;
+  return 100-100/(1+gain/loss);
+}
+function advisorSignal(r){
+  const closes=(r.spark&&r.spark.length>1)?r.spark:[r.prev,r.price];
+  const vols=r.volumes||[];
+  let vwap=null,volSum=0,pv=0;
+  closes.forEach((c,i)=>{const v=vols[i]||0;pv+=c*v;volSum+=v;});
+  vwap=volSum>0?pv/volSum:closes.reduce((a,b)=>a+b,0)/closes.length;
+  const trend=vwap?(r.price-vwap)/vwap*100:0;              // % vs VWAP-like avg
+  const rsi=rsiApprox(closes);
+  const back=closes[Math.max(0,closes.length-7)]||closes[0];
+  const momentum=back?(r.price-back)/back*100:0;           // ~last 30 min (5m bars)
+  let volSpike=null;
+  const nz=vols.filter(v=>v>0);
+  if(nz.length>4){const last=nz[nz.length-1];
+    const avg=nz.slice(0,-1).reduce((a,b)=>a+b,0)/(nz.length-1);
+    if(avg>0)volSpike=last/avg;}
+  const hi=Math.max(...closes),lo=Math.min(...closes);
+  const rangePct=lo?(hi-lo)/lo*100:0;
+  let score=0;const reasons=[];
+  if(trend>0.15){score+=1;reasons.push("Price above VWAP ("+(trend>=0?"+":"")+trend.toFixed(2)+"%) — intraday trend up");}
+  else if(trend<-0.15){score-=1;reasons.push("Price below VWAP ("+trend.toFixed(2)+"%) — intraday trend down");}
+  else reasons.push("Price near VWAP — no clear intraday trend");
+  if(momentum>0.3){score+=1;reasons.push("Momentum rising ("+(momentum>=0?"+":"")+momentum.toFixed(2)+"% recent bars)");}
+  else if(momentum<-0.3){score-=1;reasons.push("Momentum falling ("+momentum.toFixed(2)+"% recent bars)");}
+  if(rsi!=null){
+    if(rsi>=50&&rsi<=70){score+=1;reasons.push("RSI "+rsi.toFixed(0)+" — healthy strength, not overbought");}
+    else if(rsi>75){score-=2;reasons.push("RSI "+rsi.toFixed(0)+" — overbought, pullback risk high");}
+    else if(rsi<30){score+=0;reasons.push("RSI "+rsi.toFixed(0)+" — oversold, bounce possible but falling-knife risk");}
+    else if(rsi<45){score-=1;reasons.push("RSI "+rsi.toFixed(0)+" — weak momentum zone");}
+    else reasons.push("RSI "+rsi.toFixed(0)+" — neutral");
+  }
+  if(volSpike!=null){
+    if(volSpike>=1.8&&momentum>0){score+=1;reasons.push("Volume spike "+volSpike.toFixed(1)+"× with rising price — buyers active");}
+    else if(volSpike>=1.8&&momentum<0){score-=1;reasons.push("Volume spike "+volSpike.toFixed(1)+"× with falling price — sellers active");}
+    else if(volSpike<0.6)reasons.push("Volume quiet ("+volSpike.toFixed(1)+"×) — move may not sustain");
+  }
+  if(Math.abs(r.pct)>=5){score-=1;reasons.push("Already moved "+pctTxt(r.pct)+" today — chasing here is risky");}
+  const signal=score>=3?{label:"🟢 BUY-ZONE (study)",cls:"buy"}
+              :score<=-1?{label:"🔴 AVOID",cls:"avoid"}
+              :{label:"🟡 WATCH",cls:"watch"};
+  const risk="Risk: intraday range "+rangePct.toFixed(2)+"%"+
+    (rangePct>3?" — high volatility, small position / wide stop needed":"")+
+    "; free data may be delayed. Educational signal, not a recommendation.";
+  return {signal,score,reasons,risk,trend,rsi,momentum,volSpike};
+}
+function advCard(r){
+  const a=advisorSignal(r);
+  const m=[`<span>VWAP ${a.trend>=0?"+":""}${a.trend.toFixed(2)}%</span>`,
+    a.rsi!=null?`<span>RSI ${a.rsi.toFixed(0)}</span>`:"",
+    `<span>Momentum ${a.momentum>=0?"+":""}${a.momentum.toFixed(2)}%</span>`,
+    a.volSpike!=null?`<span>Volume ${a.volSpike.toFixed(1)}×</span>`:"",
+    `<span>Score ${a.score>0?"+":""}${a.score}</span>`].join("");
+  return `<div class="adv-card"><div class="adv-head">
+    <span class="sym">${r.symbol} <span class="pct ${cls(r.pct)}">${pctTxt(r.pct)}</span></span>
+    <span class="sig ${a.signal.cls}">${a.signal.label}</span></div>
+    <div class="adv-metrics">${m}</div>
+    <div class="adv-why">${a.reasons.map(x=>"• "+x).join("<br>")}</div>
+    <div class="adv-risk">${a.risk}</div></div>`;
+}
+function renderAdvisor(gainers,losers){
+  $("advGainers").innerHTML=gainers.length?gainers.map(advCard).join("")
+    :`<div class="empty">No gainers to analyse.</div>`;
+  $("advLosers").innerHTML=losers.length?losers.map(advCard).join("")
+    :`<div class="empty">No losers to analyse.</div>`;
+}
+
+function render(){
+  const sorted=[...rows].sort((a,b)=>b.pct-a.pct);
+  const gainers=sorted.filter(r=>r.pct>0).slice(0,5);
+  const losers=[...sorted].reverse().filter(r=>r.pct<0).slice(0,5);
+  const maxAbs=Math.max(...rows.map(r=>Math.abs(r.pct)),0.01);
+  $("gainersList").innerHTML=gainers.length?
+    gainers.map((r,i)=>moverHTML(r,i,maxAbs)).join(""):`<div class="empty">No gainers right now.</div>`;
+  $("losersList").innerHTML=losers.length?
+    losers.map((r,i)=>moverHTML(r,i,maxAbs)).join(""):`<div class="empty">No losers right now.</div>`;
+  const adv=rows.filter(r=>r.pct>0.005).length,
+        dec=rows.filter(r=>r.pct<-0.005).length, flat=rows.length-adv-dec,
+        total=rows.length||1;
+  $("advBar").style.width=(adv/total*100)+"%";
+  $("flatBar").style.width=(flat/total*100)+"%";
+  $("decBar").style.width=(dec/total*100)+"%";
+  $("breadthNums").innerHTML=
+    `<b class="up">▲ ${adv} advancing</b> · ${flat} flat · <b class="down">▼ ${dec} declining</b> (${rows.length} symbols)`;
+  const list=filtered();
+  $("tableCount").textContent=`— ${M().title} · showing ${list.length} of ${rows.length}`;
+  $("emptyMsg").style.display=list.length?"none":"block";
+  $("tbody").innerHTML=list.map(r=>`<tr>
+    <td><div class="sym">${r.symbol}</div><div class="nm">${r.name}</div></td>
+    <td><span class="sector-chip">${r.sector}</span></td>
+    <td class="num"><b>${fmtPrice(r.price)}</b></td>
+    <td class="num" style="color:${r.change>=0?"var(--green)":"var(--red)"}">${r.change>=0?"+":""}${fmt(r.change)}</td>
+    <td class="num"><span class="pct ${cls(r.pct)}">${pctTxt(r.pct)}</span></td>
+    <td class="num">${fmtVol(r.volume)}</td>
+    <td class="num"><canvas data-spark="${r.symbol}"></canvas></td></tr>`).join("");
+  list.forEach(r=>{
+    const c=document.querySelector(`canvas[data-spark="${CSS.escape(r.symbol)}"]`);
+    if(c)drawSpark(c,r.spark,r.pct>=0);
+  });
+  renderAdvisor(gainers,losers);
+  const st=marketStatus(marketKey), ob=$("openBadge");
+  ob.className="badge "+(st.open?"open":"closed"); ob.textContent=st.text;
+}
+function renderIndices(idx){
+  const set=(p,v)=>{
+    $(p+"Val").textContent=v?fmt(v.price,2):"—";
+    const el=$(p+"Chg"); el.textContent=v?pctTxt(v.pct):"—";
+    el.style.color=v?(v.pct>=0?"var(--green)":"var(--red)"):"var(--muted)";
+  };
+  set("nifty",idx&&idx.nifty); set("sensex",idx&&idx.sensex);
+}
+function setBadge(kind,text){
+  const b=$("modeBadge");
+  b.className="badge "+kind;
+  b.innerHTML=(kind==="live"?'<span class="pulse-dot"></span>':"")+text;
+}
+async function load(){
+  if(fetching) return;
+  fetching=true;
+  const btn=$("refreshBtn");
+  btn.disabled=true; btn.innerHTML='<span class="spin">↻</span> Live…';
+  const forMarket=marketKey;
+  try{
+    const live=await fetchLive(forMarket);
+    cache[forMarket]={rows:live.rows,indices:live.indices,mode:"live",at:new Date()};
+    if(forMarket===marketKey){
+      rows=live.rows; mode="live"; lastUpdated=new Date();
+      renderIndices(live.indices);
+      setBadge("live","LIVE");
+      $("countInfo").textContent="· "+M().title+" · Yahoo Finance · "+rows.length+" symbols";
+      render();
+    }
+  }catch(e){
+    if(forMarket===marketKey){
+      if(rows.length && mode==="live"){
+        /* keep last good data, just mark stale */
+        setBadge("stale","⚠ STALE — retrying");
+        $("countInfo").textContent="· Refresh failed, showing last data";
+      }else{
+        rows=demoData(forMarket); mode="demo"; lastUpdated=new Date();
+        renderIndices(DEMO_INDICES);
+        setBadge("demo","⚠ DEMO DATA");
+        $("countInfo").textContent="· Live fetch blocked in this browser — sample data, not real prices";
+        render();
+      }
+    }
+  }
+  if(lastUpdated)
+    $("updatedAt").textContent="Updated "+lastUpdated.toLocaleTimeString("en-IN",
+      {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  countdown=REFRESH_SEC;
+  fetching=false;
+  btn.disabled=false; btn.textContent="↻ Refresh";
+}
+
+/* ================= Controls ================= */
+function buildMarketPills(){
+  $("markets").innerHTML=Object.entries(MARKETS).map(([k,m])=>
+    `<button data-market="${k}" class="${k===marketKey?"active":""}">${m.label}</button>`).join("");
+}
+function buildSectorFilter(){
+  const sectors=[...new Set(M().symbols.map(s=>s[2]))].sort();
+  $("sector").innerHTML='<option value="">All groups</option>'+
+    sectors.map(s=>`<option>${s}</option>`).join("");
+}
+$("markets").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||b.dataset.market===marketKey)return;
+  marketKey=b.dataset.market;
+  buildMarketPills(); buildSectorFilter();
+  $("search").value="";
+  const c=cache[marketKey];
+  if(c){rows=c.rows;mode=c.mode;lastUpdated=c.at;renderIndices(c.indices);
+        setBadge(mode==="live"?"live":"demo",mode==="live"?"LIVE":"⚠ DEMO DATA");render();}
+  else{rows=[];mode="loading";setBadge("loading","LOADING…");render();}
+  load();
+});
+$("search").addEventListener("input",render);
+$("sector").addEventListener("change",render);
+$("tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  tab=b.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));
+  if(tab==="gainers"){sortKey="pct";sortDir=-1;}
+  if(tab==="losers"){sortKey="pct";sortDir=1;}
+  render();
+});
+document.querySelectorAll("th[data-sort]").forEach(th=>{
+  th.addEventListener("click",()=>{
+    const k=th.dataset.sort;
+    if(sortKey===k)sortDir*=-1;
+    else{sortKey=k;sortDir=(k==="symbol"||k==="sector")?1:-1;}
+    render();
+  });
+});
+$("refreshBtn").addEventListener("click",load);
+
+/* 5-second auto-refresh (paused when tab hidden; failures keep last data) */
+setInterval(()=>{
+  if(document.hidden) return;
+  countdown--;
+  $("countdown").textContent="· next refresh in "+Math.max(countdown,0)+"s";
+  if(countdown<=0) load();
+},1000);
+
+buildMarketPills(); buildSectorFilter(); load();
+</script>
+</body>
+</html>
