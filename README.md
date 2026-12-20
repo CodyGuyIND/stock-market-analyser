@@ -4,6 +4,14 @@ A quick, beautiful **live** stock market analyser — top gainers, top losers,
 market breadth and sparklines at a glance, across 8 markets.
 **No sign-up, no API key.**
 
+## ▶ Watch the tutorial
+
+
+
+https://github.com/user-attachments/assets/643c0d4e-1df1-4e0e-b8d6-beeb5732e677
+
+
+
 ## Features
 
 - **Top Gainers & Top Losers** — ranked cards with % change bars
